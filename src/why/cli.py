@@ -81,6 +81,21 @@ def cmd_worker(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_join(args: argparse.Namespace) -> int:
+    from why.dashboard import launch_join_dashboard
+
+    return launch_join_dashboard(
+        node_id=args.node_id,
+        coordinator_url=args.coordinator,
+        region=args.region,
+        port=args.port,
+        open_browser=not args.no_browser,
+        dry_run=args.dry_run,
+        override_vram_gib=args.override_vram,
+        upload_cap_mbps=args.upload_cap,
+    )
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="why", description="Why? Unified Distributed AI CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -119,6 +134,17 @@ def main(argv: list[str] | None = None) -> None:
     p_wrk.add_argument("--override-vram", type=float, default=None)
     p_wrk.add_argument("--override-tflops", type=float, default=None)
     p_wrk.set_defaults(func=cmd_worker)
+
+    p_join = sub.add_parser("join", help="One-click join: auto-detect hardware and open local 127.0.0.1 dashboard")
+    p_join.add_argument("--coordinator", type=str, default=None, help="Coordinator HTTP URL")
+    p_join.add_argument("--node-id", type=str, default="why-worker-local")
+    p_join.add_argument("--region", type=str, default="AUTO")
+    p_join.add_argument("--port", type=int, default=7860)
+    p_join.add_argument("--upload-cap", type=int, default=40, help="Upload bandwidth cap in Mbps")
+    p_join.add_argument("--override-vram", type=float, default=None)
+    p_join.add_argument("--no-browser", action="store_true", help="Do not auto-open browser")
+    p_join.add_argument("--dry-run", action="store_true", help="Print detected hardware/role JSON and exit")
+    p_join.set_defaults(func=cmd_join)
 
     args = parser.parse_args(argv)
     raise SystemExit(args.func(args))

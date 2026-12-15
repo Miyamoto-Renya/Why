@@ -1,0 +1,43 @@
+name: Cross-Platform CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    name: ${{ matrix.os }} (Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install package (editable)
+        run: python -m pip install --upgrade pip && python -m pip install -e .
+
+      - name: Verify CLI & one-click join dry-run
+        run: |
+          why --help
+          why join --dry-run
+
+      - name: Run all pure-Python unit & integration suites
+        shell: bash
+        run: |
+          set -e
+          for t in tests/test_*.py; do
+            echo "=== Running $t ==="
+            python "$t"
+          done
