@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.env
+*.safetensors
+*.why1
+*_results.json
+.pytest_cache/
+vendor/

@@ -1,0 +1,173 @@
+# =============================================================================
+# Why? — Production Specification (Why-128B-A16B)
+# Single Source of Truth for Pre-training, RL, Distributed Inference, & Data
+# Target Infrastructure: Hardware-Agnostic & Scale-Agnostic Elastic P2P Cluster
+# =============================================================================
+
+[project]
+name = "Why?"
+model_id = "why-128b-a16b"
+version = "0.1.0"
+checkpoint_format = "safetensors"
+target_pretrain_tokens = 30_000_000_000_000  # 30T tokens (plus continual streaming)
+
+# -----------------------------------------------------------------------------
+# 1. Model Architecture (TorchTitan DeepSeek-V3 MoE + MLA + MTP + Stage 0 VLM)
+# Total: ~128.73B (LM 128.33B + SigLIP2 0.40B) | Active: ~15.90B (non-emb)
+# -----------------------------------------------------------------------------
+[model]
+backbone = "torchtitan.deepseek_v3"
+dim = 4096
+vocab_size = 131072
+max_context_length = 131072
+n_layers = 64
+n_dense_layers = 2
+n_heads = 64
+dense_hidden_dim = 12288
+
+# Multi-head Latent Attention (MLA)
+q_lora_rank = 1536
+kv_lora_rank = 512
+qk_nope_head_dim = 128
+qk_rope_head_dim = 64
+v_head_dim = 128
+rope_theta = 10000.0
+yarn_scaling_factor = 40.0
+
+# Fine-grained Sparse MoE (Aux-loss-free bias balancing)
+num_experts = 128
+num_shared_experts = 2
+moe_hidden_dim = 1216
+router_top_k = 10
+router_score_func = "sigmoid"
+router_num_expert_groups = 8
+router_num_limited_groups = 4
+router_route_scale = 2.5
+router_route_norm = true
+aux_loss_coeff = 0.0                # Aux-loss-free bias update
+router_bias_update_speed = 0.001
+
+# Multi-Token Prediction (placed exclusively on final logical slot N-1)
+num_mtp_layers = 1
+mtp_loss_scale = 0.3
+mtp_stage_placement = "final_stage"
+
+# Stage 0 Pluggable Multimodal Encoders (Vision + Future Physical/Raw Streams)
+[model.stage0_encoders]
+vision_enabled = true
+vision_encoder = "google/siglip2-so400m-patch14-384"
+vision_dynamic_res = true           # NaViT / AnyRes for code screenshots & charts
+vision_param_budget_b = 0.40
+vision_freeze_steps = 50000
+physical_slot_enabled = false       # Plug-in slot for raw physical/time-series streams
+
+# -----------------------------------------------------------------------------
+# 2. Pre-training Infrastructure & Elastic VRAM-Slot / WAN Contract
+# Elastic: Starts at 1 pipeline group (~720 GiB static VRAM) and scales to N groups
+# -----------------------------------------------------------------------------
+[pretrain]
+precision = "bf16"
+optimizer = "stream_block_nca"      # StreamBlockNCA-Zero(k2) (~0.014 B/param + streaming grad free + Philox SR)
+master_weights_offload = "none"     # Bit-level Philox BF16 Stochastic Rounding eliminates FP32 master weights
+activation_checkpointing = true
+min_worker_vram_gib = 8.0           # 8 GiB+ NVIDIA CUDA & AMD ROCm GPUs natively supported!
+slot_static_vram_gib = 4.50         # BF16 weight 3.75 GiB + 28 MiB NCA state + streaming grad buffer
+micro_batch_seq_len = 2048
+micro_batch_size = 1
+grad_accum_steps = 32
+
+[pretrain.parallelism]
+# ABSOLUTE RULE: Never allow Expert Parallelism (All-to-All) over WAN!
+wan_allow_expert_parallel = false
+logical_slots = 64                  # Slot 0: Emb+SigLIP+2Dense | 1..62: 1 MoE each | 63: LMHead+MTP
+dynamic_slot_packing = true         # Larger GPUs (32/48/80 GiB) automatically pack 2~5 slots/GPU
+elastic_min_groups = 1              # Can start training with just 1 complete pipeline group
+elastic_max_groups = 0              # 0 = unbounded (scales automatically with live contributors)
+tflops_tier_matching = true         # Group similar-speed GPUs into the same pipeline to avoid stragglers
+pipeline_schedule = "1f1b"
+activation_quantization = "fp8"     # 8.00 MiB/micro-batch -> 0.80s @ 80 Mbps
+local_multi_gpu_backend = "torchtitan_fsdp2_ep"  # Allowed ONLY inside single-machine PCIe/NVLink
+
+[pretrain.sync]
+# Decoupled DiLoCo (async quorum) + SparseLoCo (Top-k 2% + 2-bit + Error Feedback)
+algorithm = "decoupled_sparseloco"
+inner_steps = 500                   # Local steps H before outer sync
+quorum_ratio = 0.65                 # Async merge threshold (churn resilient)
+fragment_count = 64                 # Aligned 1:1 with logical slots
+outer_lr = 0.7
+outer_momentum = 0.9
+outer_nesterov = true
+
+# SparseLoCo compression parameters (aligned with pretrain/SparseLoCo/src/tplr/sparseloco.py)
+error_decay = 0.999
+chunk_size = 64
+top_k = 64                          # 64 / (64*64) = 1.56% sparsity (~1-3% SparseLoCo sweet spot)
+use_dct = false
+use_quantization = true
+quantization_bins = 4               # 2-bit quantization
+quantization_range = 6
+
+[pretrain.security]
+# Permissionless P2P Byzantine & Churn defense (Covenant / SparseLoCo)
+byzantine_filter = "pairwise_cosine_norm"
+max_grad_l2_norm = 10.0
+cosine_outlier_threshold = 0.0      # Reject orthogonal/inverted (-g) Byzantine updates
+max_consecutive_violations = 3
+churn_hotswap_timeout_sec = 10
+
+# -----------------------------------------------------------------------------
+# 3. Data Pipeline: Cloudflare R2 Sliding Window & Continual Learning Replay
+# -----------------------------------------------------------------------------
+[data]
+shard_format = "why_shard_v1_wds"
+shard_size_mib = 256
+r2_sliding_window_shards = 128      # Active shards kept in R2 at any step
+r2_prefetch_shards = 4
+curriculum_mode = "two_stage_continual"
+
+[data.continual_replay]
+# Prevent catastrophic forgetting during real-time streaming evolution
+foundation_replay_ratio = 0.70
+live_stream_ratio = 0.30
+cp_moe_consistency_weight = 0.05
+
+# -----------------------------------------------------------------------------
+# 4. Reinforcement Learning (prime-rl + verifiers, Elastic Node Pool)
+# -----------------------------------------------------------------------------
+[rl]
+engine = "prime_rl"
+verifier_harness = "verifiers_v1"
+duration_days = 40
+rollout_node_ratio = 0.80           # Dynamic split of active cluster (Rollout vs Trainer)
+trainer_node_ratio = 0.20
+local_docker_sandbox = true
+spot_check_verify_ratio = 0.03      # 3% random cross-verification against cheating
+online_rlhf_rm_update_hours = 6
+self_play_enabled = true
+swe_world_model_trajectories = true # Log (state, action, next_state) for SWE world modeling
+
+# -----------------------------------------------------------------------------
+# 5. Distributed Inference, 32B Offline Distill, & In-Place TTT
+# -----------------------------------------------------------------------------
+[inference]
+control_plane = "kalavai_client"
+data_plane = "pooled_speculative"
+quantization = "int4_awq"           # ~67.14 GiB weights total
+min_pool_total_vram_gib = 88.0      # Any regional heterogeneous combo >= 88 GiB (e.g. 24x4, 32x3, 16x6)
+dynamic_layer_allocation = true     # Allocate layers proportionally to each node's free VRAM
+regional_pairing = ["KR", "JP", "TW", "SG"]
+speculative_draft_source = "mtp_plus_local_draft"
+
+[inference.in_place_ttt]
+# Enabled ONLY for dedicated single-user sessions & offline 32B (never shared P2P batch)
+enabled_on_shared_p2p = false
+enabled_on_dedicated_session = true
+enabled_on_offline_32b = true
+target_modules = "shared_experts_mlp"
+reserved_vram_buffer_gib = 1.5
+
+[inference.offline_distill]
+model_id = "why-32b-distill"
+min_single_gpu_vram_gib = 24.0      # Single 24 GiB+ consumer GPU offline confidential SWE work
+quantization = "int4"
+engine = "vllm_or_llamacpp"

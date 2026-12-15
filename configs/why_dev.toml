@@ -1,0 +1,155 @@
+# =============================================================================
+# Why? — Development & Phase 1 Colab Stress-Test Spec (Why-Dev)
+# 100% identical schema & code path to why_128b.toml, scaled down for 1 GPU
+# Used to validate: MoE+MLA+MTP, 80Mbps throttle, Churn, & Byzantine attack
+# =============================================================================
+
+[project]
+name = "Why?"
+model_id = "why-dev-tiny"
+version = "0.1.0"
+checkpoint_format = "safetensors"
+target_pretrain_tokens = 10_000_000
+
+[model]
+backbone = "torchtitan.deepseek_v3"
+dim = 512
+vocab_size = 32768
+max_context_length = 2048
+n_layers = 4
+n_dense_layers = 1
+n_heads = 8
+dense_hidden_dim = 1536
+
+# MLA
+q_lora_rank = 128
+kv_lora_rank = 64
+qk_nope_head_dim = 32
+qk_rope_head_dim = 16
+v_head_dim = 32
+rope_theta = 10000.0
+yarn_scaling_factor = 1.0
+
+# Sparse MoE (Aux-loss-free)
+num_experts = 8
+num_shared_experts = 1
+moe_hidden_dim = 256
+router_top_k = 2
+router_score_func = "sigmoid"
+router_num_expert_groups = 2
+router_num_limited_groups = 1
+router_route_scale = 2.5
+router_route_norm = true
+aux_loss_coeff = 0.0
+router_bias_update_speed = 0.001
+
+# MTP on final logical slot
+num_mtp_layers = 1
+mtp_loss_scale = 0.3
+mtp_stage_placement = "final_stage"
+
+[model.stage0_encoders]
+vision_enabled = false
+vision_encoder = "stub_siglip2_tiny"
+vision_dynamic_res = true
+vision_param_budget_b = 0.005
+vision_freeze_steps = 100
+physical_slot_enabled = false
+
+[pretrain]
+precision = "bf16"
+optimizer = "stream_block_nca"
+master_weights_offload = "none"
+activation_checkpointing = true
+min_worker_vram_gib = 8.0           # Runs on Colab free T4 (15 GiB) or 8 GiB consumer GPUs
+slot_static_vram_gib = 0.25
+micro_batch_seq_len = 512
+micro_batch_size = 2
+grad_accum_steps = 4
+
+[pretrain.parallelism]
+wan_allow_expert_parallel = false
+logical_slots = 4                   # Simulated 4-slot pipeline on 1 GPU / multi-process
+dynamic_slot_packing = true
+elastic_min_groups = 1
+elastic_max_groups = 0
+tflops_tier_matching = true
+pipeline_schedule = "1f1b"
+activation_quantization = "fp8"
+local_multi_gpu_backend = "none"
+
+[pretrain.sync]
+algorithm = "decoupled_sparseloco"
+inner_steps = 10                    # Fast outer sync cycle for stress testing
+quorum_ratio = 0.65
+fragment_count = 4
+outer_lr = 0.7
+outer_momentum = 0.9
+outer_nesterov = true
+
+error_decay = 0.999
+chunk_size = 64
+top_k = 64                          # 64 / (64*64) = 1.56% sparsity (exact parity with why_128b.toml)
+use_dct = false
+use_quantization = true
+quantization_bins = 4               # 2-bit quantization
+quantization_range = 6
+
+[pretrain.security]
+byzantine_filter = "pairwise_cosine_norm"
+max_grad_l2_norm = 10.0
+cosine_outlier_threshold = 0.0
+max_consecutive_violations = 2
+churn_hotswap_timeout_sec = 5
+
+[pretrain.stress_test]
+# Phase 1 Colab fault-injection toggles
+simulate_bandwidth_mbps = 80.0
+simulate_node_churn_prob = 0.15
+simulate_byzantine_node_ratio = 0.20
+
+[data]
+shard_format = "why_shard_v1_wds"
+shard_size_mib = 16
+r2_sliding_window_shards = 4
+r2_prefetch_shards = 1
+curriculum_mode = "two_stage_continual"
+
+[data.continual_replay]
+foundation_replay_ratio = 0.70
+live_stream_ratio = 0.30
+cp_moe_consistency_weight = 0.05
+
+[rl]
+engine = "prime_rl"
+verifier_harness = "verifiers_v1"
+duration_days = 1
+rollout_node_ratio = 0.50
+trainer_node_ratio = 0.50
+local_docker_sandbox = true
+spot_check_verify_ratio = 0.10
+online_rlhf_rm_update_hours = 1
+self_play_enabled = false
+swe_world_model_trajectories = true
+
+[inference]
+control_plane = "kalavai_client"
+data_plane = "pooled_speculative"
+quantization = "int4_awq"
+min_pool_total_vram_gib = 4.0
+dynamic_layer_allocation = true
+regional_pairing = ["LOCAL"]
+speculative_draft_source = "mtp_plus_local_draft"
+
+[inference.in_place_ttt]
+enabled_on_shared_p2p = false
+enabled_on_dedicated_session = true
+enabled_on_offline_32b = true
+target_modules = "shared_experts_mlp"
+reserved_vram_buffer_gib = 0.5
+
+[inference.offline_distill]
+model_id = "why-dev-offline"
+min_single_gpu_vram_gib = 8.0
+quantization = "int4"
+engine = "vllm_or_llamacpp"
