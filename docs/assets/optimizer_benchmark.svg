@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 380" width="920" height="380">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .card { fill: #f8fafc; stroke: #e2e8f0; stroke-width: 1; rx: 12; }
+      .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 17px; font-weight: 700; fill: #0f172a; }
+      .sub { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; fill: #475569; }
+      .panel-t { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 600; fill: #1e293b; }
+      .axis { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; fill: #64748b; }
+      .val { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .badge { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; fill: #0369a1; }
+      .grid { stroke: #e2e8f0; stroke-width: 1; stroke-dasharray: 3,3; }
+    </style>
+  </defs>
+  <rect class="bg" width="920" height="380" rx="12"/>
+  <text class="title" x="28" y="34">Distributed Optimizer Benchmark (69M Reference Model, NVIDIA T4)</text>
+  <text class="sub" x="28" y="54">4 worker groups × 5 rounds × 10 local steps · SparseLoCo 2-bit sync · Identical start loss (13.74)</text>
+
+  <!-- Left Panel: Optimizer State Memory -->
+  <rect class="card" x="24" y="72" width="424" height="284" rx="10"/>
+  <text class="panel-t" x="44" y="100">Optimizer State Memory (MiB, Lower is Better)</text>
+
+  <!-- Grid lines Left -->
+  <line class="grid" x1="74" y1="130" x2="424" y2="130"/>
+  <line class="grid" x1="74" y1="185" x2="424" y2="185"/>
+  <line class="grid" x1="74" y1="240" x2="424" y2="240"/>
+  <line x1="74" y1="295" x2="424" y2="295" stroke="#94a3b8" stroke-width="1.2"/>
+  <text class="axis" x="66" y="134" text-anchor="end">600</text>
+  <text class="axis" x="66" y="189" text-anchor="end">400</text>
+  <text class="axis" x="66" y="244" text-anchor="end">200</text>
+  <text class="axis" x="66" y="299" text-anchor="end">0</text>
+
+  <!-- Bars Left: scale 600 MiB = 165px -->
+  <!-- AdamW: 526.37 MiB -> h=144.8 -->
+  <rect x="108" y="150.2" width="68" height="144.8" rx="6" fill="#94a3b8"/>
+  <text class="val" x="142" y="142" text-anchor="middle">526.4 MiB</text>
+  <text class="axis" x="142" y="316" text-anchor="middle">AdamW</text>
+
+  <!-- StreamBlockNCA: 1.05 MiB -> min visible h=4 -->
+  <rect x="218" y="291" width="68" height="4" rx="2" fill="#0284c7"/>
+  <text class="val" x="252" y="281" text-anchor="middle" fill="#0369a1">1.05 MiB</text>
+  <rect x="204" y="244" width="96" height="22" rx="11" fill="#e0f2fe"/>
+  <text class="badge" x="252" y="259" text-anchor="middle">501× smaller</text>
+  <text class="axis" x="252" y="316" text-anchor="middle">StreamBlockNCA</text>
+  <text class="axis" x="252" y="330" text-anchor="middle">(Default)</text>
+
+  <!-- Adafactor: 0.82 MiB -> min visible h=4 -->
+  <rect x="328" y="291" width="68" height="4" rx="2" fill="#cbd5e1"/>
+  <text class="val" x="362" y="281" text-anchor="middle">0.82 MiB</text>
+  <text class="axis" x="362" y="316" text-anchor="middle">Adafactor</text>
+
+  <!-- Right Panel: Final Loss -->
+  <rect class="card" x="472" y="72" width="424" height="284" rx="10"/>
+  <text class="panel-t" x="492" y="100">Final Training Loss (Lower is Better)</text>
+
+  <!-- Grid lines Right: y range 11.0 to 14.0 (3.0 units = 165px, 55px/unit) -->
+  <line class="grid" x1="522" y1="130" x2="872" y2="130"/>
+  <line class="grid" x1="522" y1="185" x2="872" y2="185"/>
+  <line class="grid" x1="522" y1="240" x2="872" y2="240"/>
+  <line x1="522" y1="295" x2="872" y2="295" stroke="#94a3b8" stroke-width="1.2"/>
+  <text class="axis" x="514" y="134" text-anchor="end">14.0</text>
+  <text class="axis" x="514" y="189" text-anchor="end">13.0</text>
+  <text class="axis" x="514" y="244" text-anchor="end">12.0</text>
+  <text class="axis" x="514" y="299" text-anchor="end">11.0</text>
+
+  <!-- Initial: 13.74 -> y = 295 - (2.74*55) = 144.3, h=150.7 -->
+  <rect x="542" y="144.3" width="56" height="150.7" rx="6" fill="#cbd5e1"/>
+  <text class="val" x="570" y="136" text-anchor="middle">13.74</text>
+  <text class="axis" x="570" y="316" text-anchor="middle">Initial</text>
+
+  <!-- Adafactor: 13.11 -> y = 295 - (2.11*55) = 179.0, h=116.0 -->
+  <rect x="626" y="179.0" width="56" height="116.0" rx="6" fill="#94a3b8"/>
+  <text class="val" x="654" y="171" text-anchor="middle">13.11</text>
+  <text class="axis" x="654" y="316" text-anchor="middle">Adafactor</text>
+
+  <!-- AdamW: 12.33 -> y = 295 - (1.33*55) = 221.9, h=73.1 -->
+  <rect x="710" y="221.9" width="56" height="73.1" rx="6" fill="#64748b"/>
+  <text class="val" x="738" y="214" text-anchor="middle">12.33</text>
+  <text class="axis" x="738" y="316" text-anchor="middle">AdamW</text>
+
+  <!-- StreamBlockNCA: 11.70 -> y = 295 - (0.70*55) = 256.5, h=38.5 -->
+  <rect x="794" y="256.5" width="56" height="38.5" rx="6" fill="#0284c7"/>
+  <text class="val" x="822" y="248" text-anchor="middle" fill="#0369a1">11.70</text>
+  <rect x="752" y="214" width="132" height="22" rx="11" fill="#e0f2fe"/>
+  <text class="badge" x="818" y="229" text-anchor="middle">+44.5% deeper drop</text>
+  <text class="axis" x="822" y="316" text-anchor="middle">StreamBlockNCA</text>
+  <text class="axis" x="822" y="330" text-anchor="middle">(Default)</text>
+</svg>

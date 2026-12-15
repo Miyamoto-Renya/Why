@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" width="760" height="340">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 17px; font-weight: 700; fill: #0f172a; }
+      .sub { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; fill: #475569; }
+      .axis { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; fill: #475569; }
+      .val { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; fill: #0f172a; }
+      .badge { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; fill: #047857; }
+      .grid { stroke: #e2e8f0; stroke-width: 1; stroke-dasharray: 3,3; }
+    </style>
+  </defs>
+  <rect class="bg" width="760" height="340" rx="12"/>
+  <text class="title" x="28" y="34">Packed 3D Tensor MoE vs. Python Loop (Forward + Backward Latency)</text>
+  <text class="sub" x="28" y="54">Measured on NVIDIA Tesla T4 (15 GiB) · Lower latency is better</text>
+
+  <!-- Legend -->
+  <rect x="470" y="72" width="14" height="14" rx="3" fill="#94a3b8"/>
+  <text class="axis" x="490" y="83">Python For-Loop</text>
+  <rect x="610" y="72" width="14" height="14" rx="3" fill="#059669"/>
+  <text class="axis" x="630" y="83">Packed 3D MoE</text>
+
+  <!-- Grid: 0 to 80 ms = 180px (2.25 px/ms), base y=280 -->
+  <line class="grid" x1="76" y1="100" x2="720" y2="100"/>
+  <line class="grid" x1="76" y1="145" x2="720" y2="145"/>
+  <line class="grid" x1="76" y1="190" x2="720" y2="190"/>
+  <line class="grid" x1="76" y1="235" x2="720" y2="235"/>
+  <line x1="76" y1="280" x2="720" y2="280" stroke="#94a3b8" stroke-width="1.2"/>
+  <text class="axis" x="66" y="104" text-anchor="end">80 ms</text>
+  <text class="axis" x="66" y="149" text-anchor="end">60 ms</text>
+  <text class="axis" x="66" y="194" text-anchor="end">40 ms</text>
+  <text class="axis" x="66" y="239" text-anchor="end">20 ms</text>
+  <text class="axis" x="66" y="284" text-anchor="end">0 ms</text>
+
+  <!-- Group 1: 32 Experts, Top-4 -->
+  <!-- 38.93 ms -> h=87.6, y=192.4 -->
+  <rect x="165" y="192.4" width="72" height="87.6" rx="6" fill="#94a3b8"/>
+  <text class="val" x="201" y="184" text-anchor="middle">38.93 ms</text>
+  <!-- 5.48 ms -> h=12.3, y=267.7 -->
+  <rect x="255" y="267.7" width="72" height="12.3" rx="4" fill="#059669"/>
+  <text class="val" x="291" y="259" text-anchor="middle" fill="#047857">5.48 ms</text>
+  <rect x="249" y="222" width="84" height="24" rx="12" fill="#d1fae5"/>
+  <text class="badge" x="291" y="238" text-anchor="middle">7.10× faster</text>
+  <text class="axis" x="246" y="306" text-anchor="middle" font-weight="600">32 Experts (Top-4 Active)</text>
+
+  <!-- Group 2: 64 Experts, Top-8 -->
+  <!-- 72.15 ms -> h=162.3, y=117.7 -->
+  <rect x="465" y="117.7" width="72" height="162.3" rx="6" fill="#94a3b8"/>
+  <text class="val" x="501" y="110" text-anchor="middle">72.15 ms</text>
+  <!-- 8.93 ms -> h=20.1, y=259.9 -->
+  <rect x="555" y="259.9" width="72" height="20.1" rx="5" fill="#059669"/>
+  <text class="val" x="591" y="251" text-anchor="middle" fill="#047857">8.93 ms</text>
+  <rect x="549" y="214" width="84" height="24" rx="12" fill="#d1fae5"/>
+  <text class="badge" x="591" y="230" text-anchor="middle">8.08× faster</text>
+  <text class="axis" x="546" y="306" text-anchor="middle" font-weight="600">64 Experts (Top-8 Active)</text>
+</svg>
